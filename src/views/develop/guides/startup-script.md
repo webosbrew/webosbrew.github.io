@@ -154,7 +154,7 @@ and on that TV this put `startup.sh` in place and registered the activity. To ch
 there:
 
 ```bash
-grep -c hbchannel.service.autostart /mnt/lg/cmn_data/var/db/main/*.log
+grep -rlF hbchannel.service.autostart /mnt/lg/cmn_data/var/db/main/
 ```
 
 Four more things from the same TV:
