@@ -133,3 +133,42 @@ rm -f /var/luna/preferences/webosbrew_failsafe && sync -f /var/luna/preferences
 
 Check the filename first. A character outside `a-zA-Z0-9-_` is enough, and so is a missing
 executable bit.
+
+### Nothing Runs After a Cold Boot on webOS 26
+
+Seen on one TV so far: an OLED55B66LA on webOS 26 (11.2.0-3218), firmware 43.21.88. Other
+models on the same release may behave differently.
+
+There, the chain is started by a persistent activity in activitymanager. It triggers on
+`luna://com.webos.bootManager/getBootStatus` once `signals.core-boot-done` is true, and
+calls `luna://org.webosbrew.hbchannel.service/autostart`, which runs
+`/var/lib/webosbrew/startup.sh` as root. The activity lives in the db8 main database under
+`/mnt/lg/cmn_data/var/db/main`, on flash, so it survives a power cut.
+
+If SSH and your scripts do not come back after a cold boot although the Homebrew Channel is
+installed, `startup.sh` may be missing and the activity never registered. Open the
+Homebrew Channel once. Its main panel calls the service's `updateStartupScript` and
+`autostart` when it starts
+([BrowserPanel.js](https://github.com/webosbrew/webos-homebrew-channel/blob/18932f07c5ac74b5638b99c5e6889ea540760511/frontend/views/BrowserPanel.js#L128-L134)),
+and on that TV this put `startup.sh` in place and registered the activity. To check it is
+there:
+
+```bash
+grep -c hbchannel.service.autostart /mnt/lg/cmn_data/var/db/main/*.log
+```
+
+Four more things from the same TV:
+
+* **Test with a real power cut.** The firmware refused every software reboot: luna
+  `machineReboot`, `systemctl reboot`, even `systemctl reboot --force --force`. What looked
+  like a reboot was often a suspend that kept dropbear running, which makes persistence look
+  like it works when it does not. Unplug the TV for about 20 seconds.
+* **`luna-send` from a root shell is dropped.** It returns nothing and exits 0, even for
+  public methods, apparently filtered by the LS2 access rules. Make privileged calls from the
+  Homebrew Channel service or from an app instead, and register `autostart` that way rather
+  than with `luna-send`.
+* **Use these service names.** `com.webos.bootManager`, not
+  `com.webos.service.bootmanager`, and `com.palm.activitymanager`, not
+  `com.webos.service.activitymanager`.
+* **The boot activity is the only hook.** `/etc` and `/etc/systemd` are read only and there
+  is no cron, so a systemd unit or a crontab will not work.
