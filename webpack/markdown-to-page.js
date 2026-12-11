@@ -43,6 +43,34 @@ function findSidebar(fs, dir, root) {
   return null;
 }
 
+/** A page with the stub panel and less prose than this is held out of search indexes. */
+const THIN_STUB_WORDS = 50;
+
+/**
+ * Whether a markdown page carries the stub panel and next to nothing else. Search engines
+ * report such a page as a soft 404, so it gets a `noindex` until someone writes it. A stub
+ * that already has real content stays indexed.
+ *
+ * Reads the markdown source rather than the rendered page: `{{> stub }}` quoted inside a
+ * code span on another page must not count, and only a line of its own is the panel.
+ * @param source {string}
+ * @return {boolean}
+ */
+export function isThinStub(source) {
+  const stubLine = /^[ \t]*\{\{>\s*stub\s*\}\}[ \t]*$/m;
+  if (!stubLine.test(source)) {
+    return false;
+  }
+  const prose = source.split('\n')
+    .filter(line => !/^\s*(#|---\s*$|\{\{>)/.test(line))
+    .join(' ')
+    // A link's address and an HTML tag are not words a reader sees.
+    .replace(/\]\([^)]*\)/g, ']')
+    .replace(/<[^>]*>/g, ' ');
+  const words = prose.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.length < THIN_STUB_WORDS;
+}
+
 /**
  *
  * @param activePath {string}
@@ -143,5 +171,8 @@ export default function (content, meta, loaderContext) {
   /** @type {VFile|undefined} */
   const sidebar = sidebarContent && processor.processSync(sidebarContent);
   Object.assign(data, meta, sidebar && {sidebar: sidebar.data.title || 'Pages'});
+  if (isThinStub(fs.readFileSync(resourcePath, 'utf-8'))) {
+    data.noindex = true;
+  }
   return `{{#partial 'sidebar'}}${sidebar}{{/partial}}{{#> page }}${content}{{/page}}`;
 }

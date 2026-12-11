@@ -22,6 +22,10 @@ a horizontal rule (`---`) before the first paragraph.
 `{{> stub }}` puts the "this page is a stub" panel on the page. Put it after the first
 paragraph. Remove it once the page is no longer a stub.
 
+A stub with fewer than 50 words of text, headings not counted, also gets
+`<meta name="robots" content="noindex">`, so search engines do not index the empty page.
+Write the page past that and it is indexed again.
+
 ### Heading Anchors
 
 A heading gets its anchor from its own text, so editing the text moves the anchor and any
