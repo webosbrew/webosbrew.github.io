@@ -1,3 +1,5 @@
 # WTA
 
-Under construction.
+---
+
+{{> stub }}
